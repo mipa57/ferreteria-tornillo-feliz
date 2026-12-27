@@ -1,23 +1,38 @@
-# Maven
+# --- Secretos y variables de entorno ---
+.env
+.env.*
+!.env.example
+application-local.properties
+application-dev.properties
+*.pem
+*.key
+
+# --- Java / Maven / Gradle ---
 target/
-*.class
+build/
+.gradle/
 *.jar
 *.war
+*.class
+*.log
 
-# IDE
+# --- IDEs y editores (VS Code, IntelliJ, Eclipse) ---
+.vscode/
 .idea/
 *.iml
-.vscode/
-.settings/
 .classpath
 .project
+.settings/
 
-# OS
-.DS_Store
-Thumbs.db
+# --- n8n / Postman (si guardas entornos o credenciales locales) ---
+*.postman_environment.json
+n8n-local-data/
+.n8n/
 
-# Spring Boot
-application-local.properties
-
-# Node (if added later)
+# --- Node.js (si usas scripts o frontend local) ---
 node_modules/
+npm-debug.log*
+
+# --- Archivos temporales de Windows ---
+Thumbs.db
+desktop.ini
