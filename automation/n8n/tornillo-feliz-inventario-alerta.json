@@ -1,0 +1,48 @@
+{
+  "name": "Tornillo Feliz - Inventario Alerta",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inventario-alerta",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-alerta",
+      "name": "Webhook inventario-alerta",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $input.first().json;\nconst body = req.body || req;\nconst correlationId = (req.headers && req.headers['x-correlation-id']) || `inv-${Date.now()}`;\n\nconst stockActual = Number(body.stock_actual ?? 0);\nconst stockMinimo = Number(body.stock_minimo ?? 5);\nconst faltante = Math.max(0, stockMinimo - stockActual);\n\nreturn [{\n  json: {\n    correlationId,\n    codigo: String(body.codigo ?? '').trim(),\n    producto: String(body.producto ?? '').trim(),\n    proveedor: String(body.proveedor ?? 'Sin proveedor').trim(),\n    stockActual,\n    stockMinimo,\n    faltante,\n    severidad: stockActual === 0 ? 'AGOTADO' : 'CRITICO',\n    mensajeEmail: `Alerta Tornillo Feliz: ${body.producto} (${body.codigo}) tiene ${stockActual}/${stockMinimo} unidades. Proveedor: ${body.proveedor}. Faltan ${faltante}.`\n  }\n}];"
+      },
+      "id": "code-alerta",
+      "name": "Code - Formatear Alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'processed', correlationId: $json.correlationId, severidad: $json.severidad, codigo: $json.codigo, faltante: $json.faltante } }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [800, 300]
+    }
+  ],
+  "connections": {
+    "Webhook inventario-alerta": {
+      "main": [[{ "node": "Code - Formatear Alerta", "type": "main", "index": 0 }]]
+    },
+    "Code - Formatear Alerta": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    }
+  }
+}

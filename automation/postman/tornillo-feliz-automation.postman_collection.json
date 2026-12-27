@@ -1,0 +1,97 @@
+{
+  "info": {
+    "name": "Tornillo Feliz - Automatizacion & API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://tu-backend-tornillo-feliz.onrender.com" },
+    { "key": "n8nWebhookUrl", "value": "https://tu-instancia.app.n8n.cloud/webhook/tornillo-feliz-stock" },
+    { "key": "apiToken", "value": "REEMPLAZAR_TOKEN" },
+    { "key": "webhookSecret", "value": "REEMPLAZAR_SECRET" },
+    { "key": "lastSku", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. GET Inventario (API REST)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.request.headers.upsert({ key: 'X-Correlation-Id', value: pm.variables.replaceIn('{{$guid}}') });"
+            ],
+            "type": "text/javascript"
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "const items = Array.isArray(data) ? data : (data.items || []);",
+              "pm.test('Retorna lista JSON', () => pm.expect(Array.isArray(items)).to.be.true);",
+              "if (items.length > 0 && items[0].sku) {",
+              "  pm.collectionVariables.set('lastSku', items[0].sku);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{apiToken}}" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventario?soloActivos=true",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "inventario"],
+          "query": [{ "key": "soloActivos", "value": "true" }]
+        }
+      }
+    },
+    {
+      "name": "2. POST Webhook n8n - Evaluar Stock Bajo",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.request.headers.upsert({ key: 'X-Correlation-Id', value: pm.variables.replaceIn('{{$guid}}') });"
+            ],
+            "type": "text/javascript"
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Webhook aceptado', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));",
+              "const body = pm.response.json();",
+              "pm.test('Incluye correlationId', () => pm.expect(body).to.have.property('correlationId'));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Webhook-Secret", "value": "{{webhookSecret}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"source\": \"pos-sync\",\n  \"items\": [\n    { \"sku\": \"TOR-001\", \"nombre\": \"Tornillo drywall 1p\", \"stockActual\": 4, \"stockMinimo\": 20 },\n    { \"sku\": \"TUER-09\", \"nombre\": \"Tuerca hexagonal 3/8\", \"stockActual\": 85, \"stockMinimo\": 30 }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{n8nWebhookUrl}}",
+          "host": ["{{n8nWebhookUrl}}"]
+        }
+      }
+    }
+  ]
+}
